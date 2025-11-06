@@ -13,6 +13,7 @@ function App() {
   const [currentPosition, setCurrentPosition] = useState(null);
   const [error, setError] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState(0);
+  const [lastUpdateTime, setLastUpdateTime] = useState(null);
 
   // Initialize Socket.IO connection
   useEffect(() => {
@@ -20,7 +21,7 @@ function App() {
 
     socketRef.current.on("connect", () => {
       setIsConnected(true);
-      console.log("Connected to server");
+      console.log("Connected to server with ID:", socketRef.current.id);
     });
 
     socketRef.current.on("disconnect", () => {
@@ -31,19 +32,41 @@ function App() {
     socketRef.current.on("receive-location", (data) => {
       if (mapInstance.current) {
         const { id, latitude, longitude } = data;
+        
+        console.log(`Received location from user ${id}:`, latitude, longitude);
+        console.log(`Current user ID: ${socketRef.current?.id}`);
+        console.log(`Is current user: ${id === socketRef.current?.id}`);
 
-        // Update map view to the latest location
-        mapInstance.current.setView([latitude, longitude], 16);
+        // Don't center map on other users, only on first load or current user
+        const isCurrentUser = id === socketRef.current?.id;
+        
+        // Create different colored markers for different users
+        const markerColor = isCurrentUser ? 'blue' : 'red';
+        const markerIcon = L.divIcon({
+          className: 'custom-div-icon',
+          html: `<div style="background-color: ${markerColor}; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
+          iconSize: [20, 20],
+          iconAnchor: [10, 10]
+        });
 
-        // Remove existing marker for this user
+        // Update existing marker or create new one
         if (markersRef.current[id]) {
-          mapInstance.current.removeLayer(markersRef.current[id]);
+          // Update existing marker position smoothly
+          markersRef.current[id].setLatLng([latitude, longitude]);
+          markersRef.current[id].setIcon(markerIcon); // Update color if needed
+          console.log(`Updated marker for user ${id}`);
+        } else {
+          // Create new marker for new user
+          markersRef.current[id] = L.marker([latitude, longitude], { icon: markerIcon })
+            .addTo(mapInstance.current)
+            .bindPopup(isCurrentUser ? 'You' : `User ${id.substring(0, 8)}`);
+          console.log(`Created new marker for user ${id}`);
         }
-
-        // Add new marker for this user
-        markersRef.current[id] = L.marker([latitude, longitude])
-          .addTo(mapInstance.current)
-          .bindPopup(`User ${id.substring(0, 8)}...`);
+          
+        // Only center map on current user's location
+        if (isCurrentUser) {
+          mapInstance.current.setView([latitude, longitude], 16);
+        }
       }
     });
 
@@ -72,7 +95,7 @@ function App() {
       mapInstance.current = L.map(mapRef.current).setView([0, 0], 16);
 
       // Add OpenStreetMap tiles
-      window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "OpenStreetMap",
       }).addTo(mapInstance.current);
     }
@@ -94,6 +117,10 @@ function App() {
         // Emit location to server
         if (socketRef.current && socketRef.current.connected) {
           socketRef.current.emit("send-location", { latitude, longitude });
+          setLastUpdateTime(new Date().toLocaleTimeString());
+          console.log(`Sent my location: ${latitude}, ${longitude}`);
+        } else {
+          console.log("Socket not connected, cannot send location");
         }
       },
       (error) => {
@@ -145,11 +172,16 @@ function App() {
 
             {/* Current Position */}
             {currentPosition && (
-              <div className="mt-2">
-                <div className="bg-gray-100 text-gray-700 px-3 py-1 rounded-lg text-sm font-mono inline-block">
+              <div className="mt-2 flex flex-wrap gap-2">
+                <div className="bg-gray-100 text-gray-700 px-3 py-1 rounded-lg text-sm font-mono">
                   📍 {currentPosition.lat.toFixed(6)},{" "}
                   {currentPosition.lng.toFixed(6)}
                 </div>
+                {lastUpdateTime && (
+                  <div className="bg-green-100 text-green-700 px-3 py-1 rounded-lg text-sm">
+                    🕒 Last update: {lastUpdateTime}
+                  </div>
+                )}
               </div>
             )}
 
