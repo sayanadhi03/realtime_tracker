@@ -3,7 +3,6 @@ import { io } from "socket.io-client";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 
-
 function App() {
   const mapRef = useRef(null);
   const mapInstance = useRef(null);
@@ -32,21 +31,21 @@ function App() {
     socketRef.current.on("receive-location", (data) => {
       if (mapInstance.current) {
         const { id, latitude, longitude } = data;
-        
+
         console.log(`Received location from user ${id}:`, latitude, longitude);
         console.log(`Current user ID: ${socketRef.current?.id}`);
         console.log(`Is current user: ${id === socketRef.current?.id}`);
 
         // Don't center map on other users, only on first load or current user
         const isCurrentUser = id === socketRef.current?.id;
-        
+
         // Create different colored markers for different users
-        const markerColor = isCurrentUser ? 'blue' : 'red';
+        const markerColor = isCurrentUser ? "blue" : "red";
         const markerIcon = L.divIcon({
-          className: 'custom-div-icon',
+          className: "custom-div-icon",
           html: `<div style="background-color: ${markerColor}; width: 20px; height: 20px; border-radius: 50%; border: 2px solid white; box-shadow: 0 2px 4px rgba(0,0,0,0.3);"></div>`,
           iconSize: [20, 20],
-          iconAnchor: [10, 10]
+          iconAnchor: [10, 10],
         });
 
         // Update existing marker or create new one
@@ -57,12 +56,14 @@ function App() {
           console.log(`Updated marker for user ${id}`);
         } else {
           // Create new marker for new user
-          markersRef.current[id] = L.marker([latitude, longitude], { icon: markerIcon })
+          markersRef.current[id] = L.marker([latitude, longitude], {
+            icon: markerIcon,
+          })
             .addTo(mapInstance.current)
-            .bindPopup(isCurrentUser ? 'You' : `User ${id.substring(0, 8)}`);
+            .bindPopup(isCurrentUser ? "You" : `User ${id.substring(0, 8)}`);
           console.log(`Created new marker for user ${id}`);
         }
-          
+
         // Only center map on current user's location
         if (isCurrentUser) {
           mapInstance.current.setView([latitude, longitude], 16);
